@@ -241,6 +241,14 @@ class QEMUDriver(ConsoleExpectMixin, Driver, PowerProtocol, ConsoleProtocol):
 
         qemu_cmd = self.get_qemu_base_args()
 
+        # QEMU numbers serial ports in command line order. Insert the console
+        # right after the binary, so it stays the first serial port even if
+        # extra_args adds more.
+        qemu_cmd[1:1] = [
+            "-chardev", f"socket,id=serialsocket,path={sockpath}",
+            "-serial", "chardev:serialsocket",
+        ]
+
         qemu_cmd.append("-S")
         qemu_cmd.append("-qmp")
         if self.qmp_socket:
@@ -248,11 +256,6 @@ class QEMUDriver(ConsoleExpectMixin, Driver, PowerProtocol, ConsoleProtocol):
             qemu_cmd.append(f"unix:{self._qmp_path},server,nowait")
         else:
             qemu_cmd.append("stdio")
-
-        qemu_cmd.append("-chardev")
-        qemu_cmd.append(f"socket,id=serialsocket,path={sockpath}")
-        qemu_cmd.append("-serial")
-        qemu_cmd.append("chardev:serialsocket")
 
         self.logger.debug("Starting with: %s", qemu_cmd)
         # nobody reads the output pipes in socket mode, a full pipe would block QEMU

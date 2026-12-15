@@ -127,6 +127,23 @@ def test_qemu_extra_args_append_rejected(qemu_target, qemu_mock):
     with pytest.raises(ExecutionError):
         q.get_qemu_base_args()
 
+def test_qemu_console_is_first_serial(qemu_target, qemu_mock):
+    q = QEMUDriver(
+        qemu_target,
+        "qemu_serial",
+        qemu_bin="qemu",
+        memory="512M",
+        extra_args="-serial unix:/tmp/second.sock,server=on,wait=off",
+        kernel="kernel",
+        rootfs="rootfs")
+    qemu_target.activate(q)
+
+    cmd = subprocess.Popen.call_args.args[0]
+    serials = [cmd[i + 1] for i, arg in enumerate(cmd) if arg == "-serial"]
+    assert serials == ["chardev:serialsocket", "unix:/tmp/second.sock,server=on,wait=off"]
+
+    qemu_target.deactivate(q)
+
 def test_qemu_activate_deactivate(qemu_target, qemu_driver, qemu_qmp_mock):
     qemu_target.activate(qemu_driver)
 
